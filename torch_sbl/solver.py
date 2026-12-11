@@ -93,6 +93,21 @@ class SBLConfig:
     uamp_polish_evidence_gate: bool = False
     uamp_polish_evidence_margin_factor: float = 0.0
     uamp_polish_residual_exchange_size: int = 0
+    uamp_polish_exchange_rounds: int = 1
+    uamp_polish_exact_exchange: bool = False
+    uamp_polish_exchange_candidates: int = 256
+    uamp_polish_exchange_nms_factor: float = 1.0
+    uamp_polish_exchange_min_gain: float = 0.0
+    uamp_polish_static_shrink: bool = False
+    uamp_polish_shrink_mode: Literal["wald", "map"] = "wald"
+    uamp_polish_shrink_penalty_scale: float = 1.0
+    uamp_polish_shrink_refit_steps: int = 2
+    uamp_scale_invariant_init: bool = False
+    uamp_scale_invariant_ref_samples: float = 1024.0
+    uamp_screening_nms_factor: float = 1.0
+    uamp_polish_null_support_gate: bool = False
+    uamp_polish_pretrunc_noise_floor: float = 0.0
+    batch_shared_noise: bool = False
     uamp_polish_max_truncation_delta: float | None = None
     uamp_polish_global_certificate: bool = False
     uamp_polish_support_repairs: int = 0
@@ -298,6 +313,99 @@ class SBLConfig:
         return cls.paper_hybrid_uamp(**overrides)
 
     @classmethod
+    def fbme_fast_plus_2d(cls, **overrides: Any) -> SBLConfig:
+        """Post-submission 2-D FBME-Fast+ preset (4-step scale-invariant UAMP + soft peak priority + 1-eval active posterior + 1-step MAP shrink, 0 exchange)."""
+        settings: dict[str, Any] = {
+            "uamp_scale_invariant_init": True,
+            "uamp_scale_invariant_ref_samples": 1024.0,
+            "uamp_screening_nms_factor": 0.25,
+            "max_iter": 4,
+            "min_iter": 4,
+            "uamp_min_iter": 4,
+            "uamp_auto_iterations": False,
+            "uamp_polish_iterations": 1,
+            "uamp_polish_exchange_rounds": 0,
+            "uamp_polish_residual_exchange_size": 0,
+            "uamp_polish_exact_exchange": False,
+            "uamp_polish_static_shrink": True,
+            "uamp_polish_shrink_mode": "map",
+            "uamp_polish_shrink_penalty_scale": 1.0,
+            "uamp_polish_shrink_refit_steps": 1,
+            "uamp_polish_fixed_budget_diagnostics": False,
+            "uamp_polish_compute_truncation_diagnostic": False,
+            "batch_shared_noise": False,
+        }
+        settings.update(overrides)
+        return cls.paper_hybrid_uamp(**settings)
+
+    @classmethod
+    def fbme_stable_plus_2d(cls, **overrides: Any) -> SBLConfig:
+        """Post-submission 2-D FBME-Stable+ preset (scale-invariant UAMP + soft peak priority + 4-eval active posterior + 2-round Dirichlet exact exchange + MAP shrink)."""
+        settings: dict[str, Any] = {
+            "uamp_scale_invariant_init": True,
+            "uamp_scale_invariant_ref_samples": 1024.0,
+            "uamp_screening_nms_factor": 0.25,
+            "uamp_polish_iterations": 4,
+            "uamp_polish_exchange_rounds": 2,
+            "uamp_polish_exact_exchange": True,
+            "uamp_polish_exchange_candidates": 256,
+            "uamp_polish_exchange_min_gain": 4.0,
+            "uamp_polish_static_shrink": True,
+            "uamp_polish_shrink_mode": "map",
+            "uamp_polish_shrink_penalty_scale": 1.0,
+            "uamp_polish_shrink_refit_steps": 2,
+            "batch_shared_noise": False,
+        }
+        settings.update(overrides)
+        return cls.paper_hybrid_uamp(**settings)
+
+    @classmethod
+    def fbme_fast_plus_1d(cls, **overrides: Any) -> SBLConfig:
+        """Post-submission batched 1-D FBME-Fast+ preset (2-eval active posterior + Type-II MAP shrink, 0 exchange)."""
+        settings: dict[str, Any] = {
+            "uamp_polish_iterations": 2,
+            "uamp_polish_exchange_rounds": 0,
+            "uamp_polish_residual_exchange_size": 0,
+            "uamp_polish_exact_exchange": False,
+            "uamp_polish_static_shrink": True,
+            "uamp_polish_shrink_mode": "map",
+            "uamp_polish_shrink_penalty_scale": 0.75,
+            "uamp_polish_shrink_refit_steps": 1,
+            "uamp_polish_null_support_gate": True,
+            "uamp_polish_pretrunc_noise_floor": 0.5,
+            "uamp_polish_fixed_budget_diagnostics": False,
+            "uamp_polish_compute_truncation_diagnostic": False,
+            "batch_shared_noise": True,
+        }
+        settings.update(overrides)
+        return cls.paper_hybrid_uamp(**settings)
+
+    @classmethod
+    def fbme_stable_plus_1d(cls, **overrides: Any) -> SBLConfig:
+        """Post-submission batched 1-D FBME-Stable+ preset (2-round Dirichlet exact exchange + Type-II MAP shrink)."""
+        settings: dict[str, Any] = {
+            "uamp_polish_iterations": 4,
+            "uamp_polish_exchange_rounds": 2,
+            "uamp_polish_exact_exchange": True,
+            "uamp_polish_exchange_candidates": 128,
+            "uamp_polish_exchange_min_gain": 0.5,
+            "uamp_polish_static_shrink": True,
+            "uamp_polish_shrink_mode": "map",
+            "uamp_polish_shrink_penalty_scale": 0.75,
+            "uamp_polish_shrink_refit_steps": 2,
+            "uamp_polish_null_support_gate": True,
+            "uamp_polish_pretrunc_noise_floor": 0.5,
+            "batch_shared_noise": True,
+        }
+        settings.update(overrides)
+        return cls.paper_hybrid_uamp(**settings)
+
+    @classmethod
+    def fbme_plus_uamp(cls, **overrides: Any) -> SBLConfig:
+        """Alias for fbme_stable_plus_2d."""
+        return cls.fbme_stable_plus_2d(**overrides)
+
+    @classmethod
     def certified_hybrid_uamp(cls, **overrides: Any) -> SBLConfig:
         """Return the hybrid preset with exact Type-II coordinate diagnostics.
 
@@ -418,10 +526,16 @@ class SBLConfig:
             raise ValueError("uamp_polish_size cannot be negative.")
         if self.uamp_polish_iterations < 1:
             raise ValueError("uamp_polish_iterations must be positive.")
-        if not 0 <= self.uamp_polish_residual_exchange_size <= 32:
+        if not 0 <= self.uamp_polish_residual_exchange_size <= 64:
             raise ValueError(
-                "uamp_polish_residual_exchange_size must be in [0, 32]."
+                "uamp_polish_residual_exchange_size must be in [0, 64]."
             )
+        if self.uamp_polish_exchange_rounds < 0:
+            raise ValueError("uamp_polish_exchange_rounds cannot be negative.")
+        if self.uamp_polish_exchange_candidates < 1:
+            raise ValueError("uamp_polish_exchange_candidates must be positive.")
+        if self.uamp_polish_shrink_refit_steps < 1:
+            raise ValueError("uamp_polish_shrink_refit_steps must be positive.")
         if (
             self.uamp_polish_residual_exchange_size > 0
             and (
@@ -1079,9 +1193,18 @@ def fast_sbl(
             / backprojection_energy.sum(dim=1, keepdim=True).clamp_min(eps)
             * data_power[:, None]
         )
+        blend_eff = (
+            cfg.initialization_blend
+            * (
+                float(cfg.uamp_scale_invariant_ref_samples)
+                / float(max(operator.n_samples, 1))
+            )
+            if (cfg.uamp_scale_invariant_init and operator.n_samples > 4096)
+            else cfg.initialization_blend
+        )
         prior_variance = (
-            cfg.initialization_blend * structured_variance
-            + (1.0 - cfg.initialization_blend) * uniform_variance
+            blend_eff * structured_variance
+            + (1.0 - blend_eff) * uniform_variance
         )
     else:
         prior_variance = uniform_variance.expand(
@@ -1927,7 +2050,11 @@ def fast_sbl(
                 polish_size = min(
                     cfg.uamp_polish_size, operator.n_grid
                 )
-                polish_score = mean.abs().square() + posterior_variance
+                polish_score = _apply_local_peak_priority(
+                    mean.abs().square() + posterior_variance,
+                    operator.grid_shape,
+                    cfg.uamp_screening_nms_factor,
+                )
                 active_indices = torch.topk(
                     polish_score, polish_size, dim=1
                 ).indices
@@ -3588,7 +3715,29 @@ def _inactive_evidence_certificate(
     )
 
 
-def _active_posterior_with_evidence(
+def _apply_local_peak_priority(
+    score: Tensor,
+    grid_shape: Sequence[int],
+    non_peak_factor: float,
+) -> Tensor:
+    """Downweight non-local-maximum pixels without removing them (static GPU op)."""
+    if non_peak_factor >= 1.0:
+        return score
+    if len(grid_shape) == 1:
+        pooled = torch.nn.functional.max_pool1d(
+            score[:, None, :], kernel_size=3, stride=1, padding=1
+        )[:, 0, :]
+    elif len(grid_shape) == 2:
+        field = score.reshape(score.shape[0], 1, grid_shape[0], grid_shape[1])
+        pooled = torch.nn.functional.max_pool2d(
+            field, kernel_size=3, stride=1, padding=1
+        ).reshape_as(score)
+    else:
+        return score
+    return torch.where(score >= pooled, score, score * non_peak_factor)
+
+
+def _active_posterior_with_factors(
     y: Tensor,
     prior_variance: Tensor,
     noise_variance: Tensor,
@@ -3603,34 +3752,46 @@ def _active_posterior_with_evidence(
     tail_loading: Tensor | None = None,
     global_certificate: bool = False,
     config: SBLConfig | None = None,
+    slot_active: Tensor | None = None,
+    prior_floor: Tensor | None = None,
 ) -> tuple[
     Tensor,
     Tensor,
     Tensor,
     Tensor,
     _InactiveEvidenceCertificate | None,
+    Tensor,
+    Tensor,
 ]:
-    """Return a reduced posterior and its internally consistent objective.
-
-    ``tail_loading=0`` gives the exact Type-II objective for the selected
-    zero-tail model.  A positive or implicit tail loading is an isotropic
-    approximation to omitted atoms and must not be described as the full-grid
-    Type-II evidence.  The negative log evidence is evaluated from the same
-    equilibrated Cholesky factor, so no data-space covariance or additional
-    factorisation is required.
-    """
+    """Evaluate active-set posterior, Type-II objective, and cached Cholesky factor."""
     if prior_variance.shape[0] != active_indices.shape[0]:
         raise ValueError("Active indices must match the posterior batch size.")
-    active_gamma = prior_variance.gather(1, active_indices)
-    if columns is None:
-        columns = operator.fourier_columns(active_indices).to(
-            dtype=y.dtype
+    tiny = torch.finfo(y.real.dtype).tiny
+    raw_active_gamma = prior_variance.gather(1, active_indices)
+    if slot_active is not None:
+        active_gamma = torch.where(
+            slot_active,
+            raw_active_gamma.clamp_min(tiny),
+            torch.ones_like(raw_active_gamma),
         )
-    elif columns.dtype != y.dtype:
+    else:
+        active_gamma = raw_active_gamma
+    if columns is None and (gram is None or column_data is None or global_certificate):
+        columns = operator.fourier_columns(active_indices).to(dtype=y.dtype)
+    elif columns is not None and columns.dtype != y.dtype:
         columns = columns.to(dtype=y.dtype)
     omitted_variance = (
         (
-            prior_variance.sum(dim=1) - active_gamma.sum(dim=1)
+            prior_variance.sum(dim=1)
+            - (
+                torch.where(
+                    slot_active,
+                    raw_active_gamma,
+                    torch.zeros_like(raw_active_gamma),
+                ).sum(dim=1)
+                if slot_active is not None
+                else active_gamma.sum(dim=1)
+            )
         ).clamp_min(0.0)
         if tail_loading is None
         else tail_loading
@@ -3638,13 +3799,20 @@ def _active_posterior_with_evidence(
     effective_noise = noise_variance + omitted_variance
 
     if gram is None:
+        if columns is None:
+            raise RuntimeError("Active columns required to form Gram matrix.")
         gram = columns.mH @ columns
+    if slot_active is not None:
+        pair_mask = slot_active[:, :, None] & slot_active[:, None, :]
+        eff_gram = torch.where(pair_mask, gram, torch.zeros_like(gram))
+    else:
+        eff_gram = gram
     precision = torch.diag_embed(active_gamma.reciprocal()).to(y.dtype)
-    system = precision + gram / effective_noise[:, None, None]
+    system = precision + eff_gram / effective_noise[:, None, None]
     system = 0.5 * (system + system.mH)
     diagonal_scale = system.diagonal(
         dim1=-2, dim2=-1
-    ).real.clamp_min(torch.finfo(y.real.dtype).tiny).sqrt()
+    ).real.clamp_min(tiny).sqrt()
     equilibrated = (
         system
         / diagonal_scale[:, :, None]
@@ -3669,15 +3837,20 @@ def _active_posterior_with_evidence(
         raise RuntimeError("Reduced active-set posterior is not positive definite.")
 
     if column_data is None:
+        if columns is None:
+            raise RuntimeError("Active columns required to form projection.")
         column_data = columns.mH @ y[:, :, None]
-    rhs = column_data / effective_noise[:, None, None]
+    if slot_active is not None:
+        eff_column_data = torch.where(
+            slot_active[:, :, None],
+            column_data,
+            torch.zeros_like(column_data),
+        )
+    else:
+        eff_column_data = column_data
+    rhs = eff_column_data / effective_noise[:, None, None]
     scaled_rhs = rhs / diagonal_scale[:, :, None]
     if cholesky.is_cuda:
-        # MAGMA's batched cholesky_solve/cholesky_inverse allocate temporary
-        # device memory and cannot be captured by CUDA Graphs on Windows.
-        # Two triangular solves are algebraically identical and use
-        # graph-safe cuBLAS kernels.  L^{-H}L^{-1} gives the inverse needed
-        # for the posterior diagonal.
         forward_solution = torch.linalg.solve_triangular(
             cholesky,
             scaled_rhs,
@@ -3689,23 +3862,14 @@ def _active_posterior_with_evidence(
             upper=True,
         )
     else:
-        equilibrated_mean = torch.cholesky_solve(
-            scaled_rhs, cholesky
-        )
-    batched_identity = identity.expand(
-        active_indices.shape[0], -1, -1
-    )
+        equilibrated_mean = torch.cholesky_solve(scaled_rhs, cholesky)
+    batched_identity = identity.expand(active_indices.shape[0], -1, -1)
     inverse_factor = torch.linalg.solve_triangular(
         cholesky,
         batched_identity,
         upper=False,
     )
-    # diag(L^-H L^-1) is the columnwise squared norm of L^-1. The previous
-    # implementation formed the complete inverse with a K^3 GEMM although
-    # every downstream equation consumes only this diagonal.
-    equilibrated_variance = (
-        inverse_factor.abs().square().sum(dim=-2)
-    )
+    equilibrated_variance = inverse_factor.abs().square().sum(dim=-2)
     active_mean = (
         equilibrated_mean / diagonal_scale[:, :, None]
     ).squeeze(-1)
@@ -3713,26 +3877,42 @@ def _active_posterior_with_evidence(
         equilibrated_variance / diagonal_scale.square()
     ).real.clamp_min(0.0)
     active_data_diagonal = (
-        (active_gamma - active_posterior_variance)
-        / active_gamma.square()
+        (active_gamma - active_posterior_variance) / active_gamma.square()
     ).clamp_min(0.0)
+    if slot_active is not None:
+        dormant_var = (
+            prior_floor[:, None].expand_as(active_posterior_variance)
+            if prior_floor is not None
+            else torch.full_like(active_posterior_variance, tiny)
+        )
+        active_mean = torch.where(
+            slot_active, active_mean, torch.zeros_like(active_mean)
+        )
+        active_posterior_variance = torch.where(
+            slot_active, active_posterior_variance, dormant_var
+        )
+        active_data_diagonal = torch.where(
+            slot_active,
+            active_data_diagonal,
+            torch.zeros_like(active_data_diagonal),
+        )
 
-    # Matrix determinant lemma and Woodbury identity:
-    #   log|nu I + A Gamma A^H|
-    #     = M log(nu) + log|Gamma| + log|S|,
-    #   y^H C^-1 y = ||y||^2 / nu - Re(rhs^H S^-1 rhs),
-    # where S = Gamma^-1 + A^H A / nu.  ``cholesky`` factors
-    # D^-1 S D^-1, hence the two diagonal-scale terms in log|S|.
+    chol_log = (
+        cholesky.diagonal(dim1=-2, dim2=-1).real.clamp_min(tiny).log()
+    )
+    scale_log = diagonal_scale.log()
+    gamma_log = active_gamma.log()
+    if slot_active is not None:
+        mask_f = slot_active.to(chol_log.dtype)
+        chol_log = chol_log * mask_f
+        scale_log = scale_log * mask_f
+        gamma_log = gamma_log * mask_f
     log_determinant_system = 2.0 * (
-        cholesky.diagonal(dim1=-2, dim2=-1)
-        .real.clamp_min(torch.finfo(y.real.dtype).tiny)
-        .log()
-        .sum(dim=1)
-        + diagonal_scale.log().sum(dim=1)
+        chol_log.sum(dim=1) + scale_log.sum(dim=1)
     )
     log_determinant = (
         operator.n_samples * effective_noise.log()
-        + active_gamma.log().sum(dim=1)
+        + gamma_log.sum(dim=1)
         + log_determinant_system
     )
     rhs_vector = rhs.squeeze(-1)
@@ -3743,10 +3923,19 @@ def _active_posterior_with_evidence(
         - (rhs_vector.conj() * active_mean).sum(dim=1).real
     ).clamp_min(0.0)
     negative_log_evidence = log_determinant + quadratic
-    inactive_certificate = (
-        _inactive_evidence_certificate(
+    if global_certificate:
+        if columns is None:
+            columns = operator.fourier_columns(active_indices).to(dtype=y.dtype)
+        cert_cols = (
+            torch.where(
+                slot_active[:, None, :], columns, torch.zeros_like(columns)
+            )
+            if slot_active is not None
+            else columns
+        )
+        inactive_certificate = _inactive_evidence_certificate(
             y,
-            columns,
+            cert_cols,
             active_mean,
             effective_noise,
             diagonal_scale,
@@ -3754,9 +3943,8 @@ def _active_posterior_with_evidence(
             operator,
             active_indices,
         )
-        if global_certificate
-        else None
-    )
+    else:
+        inactive_certificate = None
 
     mean = torch.zeros(
         (prior_variance.shape[0], operator.n_grid),
@@ -3770,6 +3958,63 @@ def _active_posterior_with_evidence(
         1, active_indices, active_posterior_variance
     )
     data_diagonal.scatter_(1, active_indices, active_data_diagonal)
+    return (
+        mean,
+        posterior_variance,
+        data_diagonal,
+        negative_log_evidence,
+        inactive_certificate,
+        cholesky,
+        diagonal_scale,
+    )
+
+
+def _active_posterior_with_evidence(
+    y: Tensor,
+    prior_variance: Tensor,
+    noise_variance: Tensor,
+    operator: PrefixFourierOperator,
+    active_indices: Tensor,
+    *,
+    columns: Tensor | None = None,
+    gram: Tensor | None = None,
+    column_data: Tensor | None = None,
+    data_energy: Tensor | None = None,
+    identity: Tensor | None = None,
+    tail_loading: Tensor | None = None,
+    global_certificate: bool = False,
+    config: SBLConfig | None = None,
+) -> tuple[
+    Tensor,
+    Tensor,
+    Tensor,
+    Tensor,
+    _InactiveEvidenceCertificate | None,
+]:
+    """Return a reduced posterior and its internally consistent objective."""
+    (
+        mean,
+        posterior_variance,
+        data_diagonal,
+        negative_log_evidence,
+        inactive_certificate,
+        _,
+        _,
+    ) = _active_posterior_with_factors(
+        y,
+        prior_variance,
+        noise_variance,
+        operator,
+        active_indices,
+        columns=columns,
+        gram=gram,
+        column_data=column_data,
+        data_energy=data_energy,
+        identity=identity,
+        tail_loading=tail_loading,
+        global_certificate=global_certificate,
+        config=config,
+    )
     return (
         mean,
         posterior_variance,
@@ -4114,6 +4359,7 @@ def _uamp_active_em_polish(
         device=operator.device,
         dtype=y.dtype,
     )
+    uamp_entry_noise = noise_variance
     active_noise = noise_variance
     reduced_tail_loading = (
         torch.zeros_like(noise_variance)
@@ -4134,6 +4380,8 @@ def _uamp_active_em_polish(
     best_columns: Tensor | None = None
     best_gram: Tensor | None = None
     best_column_data: Tensor | None = None
+    best_cholesky: Tensor | None = None
+    best_diagonal_scale: Tensor | None = None
     best_inactive_certificate: _InactiveEvidenceCertificate | None = None
     accepted_evidence: list[Tensor] = []
     residual_exchange_pending: Tensor | None = None
@@ -4150,7 +4398,9 @@ def _uamp_active_em_polish(
             candidate_data_diagonal,
             candidate_evidence,
             candidate_inactive_certificate,
-        ) = _active_posterior_with_evidence(
+            candidate_cholesky,
+            candidate_diagonal_scale,
+        ) = _active_posterior_with_factors(
             y,
             working_prior,
             active_noise,
@@ -4177,6 +4427,8 @@ def _uamp_active_em_polish(
                 best_columns = columns
                 best_gram = gram
                 best_column_data = column_data
+                best_cholesky = candidate_cholesky
+                best_diagonal_scale = candidate_diagonal_scale
                 best_inactive_certificate = candidate_inactive_certificate
             else:
                 evidence_margin = (
@@ -4227,6 +4479,8 @@ def _uamp_active_em_polish(
                     best_columns is None
                     or best_gram is None
                     or best_column_data is None
+                    or best_cholesky is None
+                    or best_diagonal_scale is None
                 ):
                     raise RuntimeError("Missing accepted active matrices.")
                 matrix_mask = accept[:, None, None]
@@ -4238,6 +4492,12 @@ def _uamp_active_em_polish(
                 )
                 best_column_data = torch.where(
                     matrix_mask, column_data, best_column_data
+                )
+                best_cholesky = torch.where(
+                    matrix_mask, candidate_cholesky, best_cholesky
+                )
+                best_diagonal_scale = torch.where(
+                    vector_mask, candidate_diagonal_scale, best_diagonal_scale
                 )
                 if (
                     residual_exchange_pending is not None
@@ -4289,12 +4549,16 @@ def _uamp_active_em_polish(
                 best_columns is None
                 or best_gram is None
                 or best_column_data is None
+                or best_cholesky is None
+                or best_diagonal_scale is None
             ):
                 raise RuntimeError("Active evidence selection lost matrices.")
             active_indices = best_active_indices
             columns = best_columns
             gram = best_gram
             column_data = best_column_data
+            cur_cholesky = best_cholesky
+            cur_diagonal_scale = best_diagonal_scale
             accepted_evidence.append(best_evidence)
         else:
             mean = candidate_mean
@@ -4303,6 +4567,11 @@ def _uamp_active_em_polish(
             base_prior = working_prior
             base_noise = active_noise
             best_evidence = candidate_evidence
+            best_columns = columns
+            best_gram = gram
+            best_column_data = column_data
+            cur_cholesky = candidate_cholesky
+            cur_diagonal_scale = candidate_diagonal_scale
             best_inactive_certificate = candidate_inactive_certificate
             accepted_evidence.append(candidate_evidence)
 
@@ -4365,9 +4634,6 @@ def _uamp_active_em_polish(
                 + effective_noise * effective_dof
                 + config.noise_rate
             ) / (operator.n_samples + config.noise_shape)
-            # The active posterior absorbs the inactive diagonal tail into
-            # nu = sigma^2 + sum(gamma_tail).  EM updates nu exactly; remove
-            # the fixed tail loading to recover the physical noise variance.
             updated_noise = updated_effective_noise - inactive_variance
         else:
             denominator = (
@@ -4379,6 +4645,16 @@ def _uamp_active_em_polish(
                 residual_energy + config.noise_rate
             ) / denominator
             updated_noise = updated_effective_noise - inactive_variance
+        use_single_ch_floor = (
+            config.uamp_polish_pretrunc_noise_floor > 0.0
+            and not (config.batch_shared_noise and y.shape[0] > 1)
+            and config.fixed_noise_variance is None
+        )
+        if use_single_ch_floor:
+            updated_noise = torch.maximum(
+                updated_noise,
+                config.uamp_polish_pretrunc_noise_floor * uamp_entry_noise,
+            )
         updated_noise = torch.maximum(updated_noise, prior_floor)
         if config.fixed_noise_variance is None:
             active_noise = (
@@ -4394,25 +4670,10 @@ def _uamp_active_em_polish(
             max(active_indices.shape[1] - 1, 0),
             operator.n_grid - active_indices.shape[1],
         )
-        if exchange_size > 0 and polish_iteration == 0:
-            residual_score = operator.adjoint_flat(
-                residual
-            ).abs().square()
-            residual_score = residual_score.scatter(
-                1,
-                active_indices,
-                torch.full_like(
-                    active_indices,
-                    -torch.inf,
-                    dtype=residual_score.dtype,
-                ),
-            )
-            addition_indices = torch.topk(
-                residual_score, exchange_size, dim=1
-            ).indices
-            addition_energy = residual_score.gather(
-                1, addition_indices
-            )
+        if (
+            exchange_size > 0
+            and polish_iteration < config.uamp_polish_exchange_rounds
+        ):
             active_certificate = _active_evidence_certificate(
                 mean.gather(1, active_indices),
                 active_posterior_variance,
@@ -4427,44 +4688,139 @@ def _uamp_active_em_polish(
             removal_indices = active_indices.gather(
                 1, removal_positions
             )
-            column_energy = float(operator.n_samples)
-            addition_ratio = (
-                addition_energy
-                / (
-                    base_noise[:, None] * column_energy
-                ).clamp_min(tiny)
-            )
-            addition_gain = torch.where(
-                addition_ratio > 1.0,
-                addition_ratio
-                - 1.0
-                - addition_ratio.clamp_min(tiny).log(),
-                torch.zeros_like(addition_ratio),
-            )
             deletion_gain = (
                 active_certificate.deletion_gain.gather(
                     1, removal_positions
                 )
             )
+            if config.uamp_polish_exact_exchange:
+                safe_eff_noise = effective_noise[:, None].clamp_min(tiny)
+                q_all = operator.adjoint_flat(residual / safe_eff_noise)
+                q_energy = q_all.abs().square()
+                q_pre_rank = _apply_local_peak_priority(
+                    q_energy,
+                    operator.grid_shape,
+                    config.uamp_polish_exchange_nms_factor,
+                ).scatter(
+                    1,
+                    active_indices,
+                    torch.full_like(
+                        active_indices,
+                        -torch.inf,
+                        dtype=q_energy.dtype,
+                    ),
+                )
+                cand_pool_size = min(
+                    max(config.uamp_polish_exchange_candidates, exchange_size),
+                    operator.n_grid - active_indices.shape[1],
+                )
+                cand_indices = torch.topk(
+                    q_pre_rank, cand_pool_size, dim=1
+                ).indices
+                cross_gram = operator.gram_submatrix(
+                    active_indices, cand_indices
+                ).to(dtype=y.dtype)
+                scaled_cross = cross_gram / cur_diagonal_scale[:, :, None]
+                inv_factor_cross = torch.linalg.solve_triangular(
+                    cur_cholesky, scaled_cross, upper=False
+                )
+                post_reduction = inv_factor_cross.abs().square().sum(dim=1)
+                cand_precision = (
+                    float(operator.n_samples) / safe_eff_noise
+                    - post_reduction / safe_eff_noise.square()
+                ).clamp_min(tiny)
+                cand_ratio = q_energy.gather(1, cand_indices) / cand_precision
+                if config.uamp_polish_exchange_nms_factor < 1.0:
+                    full_ratio = torch.zeros_like(q_energy).scatter(
+                        1, cand_indices, cand_ratio
+                    )
+                    cand_rank = _apply_local_peak_priority(
+                        full_ratio,
+                        operator.grid_shape,
+                        config.uamp_polish_exchange_nms_factor,
+                    ).gather(1, cand_indices)
+                else:
+                    cand_rank = cand_ratio
+                top_in_cand = torch.topk(
+                    cand_rank, exchange_size, dim=1
+                ).indices
+                addition_indices = cand_indices.gather(1, top_in_cand)
+                addition_ratio = cand_ratio.gather(1, top_in_cand)
+                addition_precision = cand_precision.gather(1, top_in_cand)
+                addition_gain = torch.where(
+                    addition_ratio > 1.0,
+                    addition_ratio
+                    - 1.0
+                    - addition_ratio.clamp_min(tiny).log(),
+                    torch.zeros_like(addition_ratio),
+                )
+                raw_addition_gamma = torch.where(
+                    addition_ratio > 1.0,
+                    (addition_ratio - 1.0) / addition_precision,
+                    torch.zeros_like(addition_ratio),
+                )
+            else:
+                residual_score = operator.adjoint_flat(
+                    residual
+                ).abs().square()
+                rank_score = _apply_local_peak_priority(
+                    residual_score,
+                    operator.grid_shape,
+                    config.uamp_polish_exchange_nms_factor,
+                )
+                rank_score = rank_score.scatter(
+                    1,
+                    active_indices,
+                    torch.full_like(
+                        active_indices,
+                        -torch.inf,
+                        dtype=rank_score.dtype,
+                    ),
+                )
+                addition_indices = torch.topk(
+                    rank_score, exchange_size, dim=1
+                ).indices
+                addition_energy = residual_score.gather(
+                    1, addition_indices
+                )
+                column_energy = float(operator.n_samples)
+                addition_ratio = (
+                    addition_energy
+                    / (
+                        base_noise[:, None] * column_energy
+                    ).clamp_min(tiny)
+                )
+                addition_gain = torch.where(
+                    addition_ratio > 1.0,
+                    addition_ratio
+                    - 1.0
+                    - addition_ratio.clamp_min(tiny).log(),
+                    torch.zeros_like(addition_ratio),
+                )
+                raw_addition_gamma = (
+                    (
+                        addition_energy
+                        - base_noise[:, None] * column_energy
+                    ).clamp_min(0.0)
+                    / (column_energy * column_energy)
+                )
+            min_ex_gain = (
+                max(config.uamp_polish_exchange_min_gain, 1.5)
+                if polish_iteration >= 1
+                else config.uamp_polish_exchange_min_gain
+            )
             exchange_mask = (
                 addition_gain + deletion_gain
-            ) > 0.0
+            ) > min_ex_gain
             replacement_indices = torch.where(
                 exchange_mask, addition_indices, removal_indices
             )
             exchanged_indices = active_indices.scatter(
                 1, removal_positions, replacement_indices
             )
-            addition_gamma = (
-                (
-                    addition_energy
-                    - base_noise[:, None] * column_energy
-                ).clamp_min(0.0)
-                / (column_energy * column_energy)
-            )
             addition_gamma = torch.maximum(
-                addition_gamma,
-                prior_floor[:, None].expand_as(addition_gamma),
+                raw_addition_gamma,
+                prior_floor[:, None].expand_as(raw_addition_gamma),
             ).clamp_max(config.max_precision)
             retained_gamma = working_prior.gather(
                 1, removal_indices
@@ -4508,6 +4864,202 @@ def _uamp_active_em_polish(
         if best_active_indices is not None
         else active_indices
     )
+    if (
+        config.uamp_polish_static_shrink
+        and best_evidence is not None
+        and best_columns is not None
+        and best_gram is not None
+        and best_column_data is not None
+    ):
+        nu_val = (
+            config.uamp_support_false_alarm_budget
+            if config.uamp_support_false_alarm_budget is not None
+            else 0.5
+        )
+        n_eff = (
+            float(operator.n_grid * y.shape[0])
+            if (config.batch_shared_noise and y.shape[0] > 1)
+            else float(operator.n_grid)
+        )
+        tau_shrink = config.uamp_polish_shrink_penalty_scale * log(
+            max(n_eff / max(nu_val, 1e-6), 1.0001)
+        )
+        # Joint Type-II ML shared receiver thermal noise floor (or single-channel pre-truncation full-grid UAMP floor)
+        frame_noise_est = final_noise.mean().expand_as(final_noise)
+        if config.batch_shared_noise and y.shape[0] > 1:
+            eff_shrink_noise = torch.maximum(final_noise, frame_noise_est)
+        elif config.uamp_polish_pretrunc_noise_floor > 0.0:
+            eff_shrink_noise = torch.maximum(
+                final_noise,
+                config.uamp_polish_pretrunc_noise_floor * uamp_entry_noise,
+            )
+        else:
+            eff_shrink_noise = final_noise
+
+        noise_ratio = (
+            eff_shrink_noise / final_noise.clamp_min(tiny)
+        ).clamp_min(1.0)[:, None]
+        sh_act_mean = mean.gather(1, final_active_indices)
+        sh_act_var = (
+            posterior_variance.gather(1, final_active_indices).clamp_min(tiny)
+            * noise_ratio
+        )
+        sh_act_gamma = final_prior.gather(
+            1, final_active_indices
+        ).clamp_min(tiny)
+        sh_wald = sh_act_mean.abs().square() / sh_act_var
+        atom_snr = (
+            float(operator.n_samples)
+            * sh_act_mean.abs().square()
+            / eff_shrink_noise[:, None].clamp_min(tiny)
+        )
+        if config.uamp_polish_shrink_mode == "map":
+            sh_log_ratio = (sh_act_gamma / sh_act_var).clamp_min(1.0).log()
+            base_keep = (sh_wald - sh_log_ratio) > tau_shrink
+        else:
+            base_keep = sh_wald > tau_shrink
+        # VIF coupling protection: collinear true neighbors have Sigma_ii > beta/M
+        # (atom_snr > sh_wald), whereas isolated noise spikes satisfy atom_snr < sh_wald.
+        slot_keep = base_keep | (atom_snr > (1.25 * tau_shrink))
+
+        if config.batch_shared_noise and y.shape[0] > 1:
+            (
+                _,
+                _,
+                _,
+                base_ev_for_shrink,
+                _,
+                _,
+                _,
+            ) = _active_posterior_with_factors(
+                y,
+                final_prior,
+                eff_shrink_noise,
+                operator,
+                final_active_indices,
+                columns=best_columns,
+                gram=best_gram,
+                column_data=best_column_data,
+                data_energy=data_energy,
+                identity=active_identity,
+                tail_loading=reduced_tail_loading,
+                global_certificate=False,
+                config=config,
+            )
+        else:
+            base_ev_for_shrink = best_evidence
+
+        floor_expanded = prior_floor[:, None].expand_as(sh_act_gamma)
+        shr_active_gamma = torch.where(
+            slot_keep, sh_act_gamma, floor_expanded
+        )
+        shr_prior = final_prior.scatter(
+            1, final_active_indices, shr_active_gamma
+        )
+        shr_noise = eff_shrink_noise
+        shr_mean = mean
+        shr_var = posterior_variance
+        shr_diag = data_diagonal
+        shr_ev = base_ev_for_shrink
+        for sh_step in range(config.uamp_polish_shrink_refit_steps):
+            (
+                shr_mean,
+                shr_var,
+                shr_diag,
+                shr_ev,
+                _,
+                _,
+                _,
+            ) = _active_posterior_with_factors(
+                y,
+                shr_prior,
+                shr_noise,
+                operator,
+                final_active_indices,
+                columns=best_columns,
+                gram=best_gram,
+                column_data=best_column_data,
+                data_energy=data_energy,
+                identity=active_identity,
+                tail_loading=reduced_tail_loading,
+                global_certificate=False,
+                config=config,
+                slot_active=slot_keep,
+                prior_floor=prior_floor,
+            )
+            if sh_step + 1 < config.uamp_polish_shrink_refit_steps:
+                cur_m = shr_mean.gather(1, final_active_indices)
+                cur_v = shr_var.gather(1, final_active_indices)
+                cur_g = shr_prior.gather(1, final_active_indices)
+                upd_g = torch.where(
+                    slot_keep,
+                    torch.maximum(
+                        cur_m.abs().square() + cur_v, floor_expanded
+                    ).clamp_max(config.max_precision),
+                    floor_expanded,
+                )
+                shr_prior = shr_prior.scatter(
+                    1, final_active_indices, upd_g
+                )
+                if config.fixed_noise_variance is None:
+                    masked_m = torch.where(
+                        slot_keep, cur_m, torch.zeros_like(cur_m)
+                    )
+                    sh_pred = (best_columns @ masked_m[:, :, None]).squeeze(-1)
+                    sh_res_e = (y - sh_pred).abs().square().sum(dim=1)
+                    sh_dof = torch.where(
+                        slot_keep,
+                        (1.0 - cur_v / cur_g.clamp_min(tiny)).clamp(0.0, 1.0),
+                        torch.zeros_like(cur_v),
+                    ).sum(dim=1)
+                    sh_new_n = (
+                        sh_res_e + shr_noise * sh_dof
+                    ) / float(operator.n_samples)
+                    if config.batch_shared_noise and y.shape[0] > 1:
+                        sh_new_n = torch.maximum(sh_new_n, frame_noise_est)
+                    shr_noise = torch.maximum(sh_new_n, prior_floor)
+
+        k_full = float(final_active_indices.shape[1])
+        k_kept = slot_keep.to(shr_ev.dtype).sum(dim=1)
+        shr_penalized = shr_ev + tau_shrink * k_kept
+        base_penalized = base_ev_for_shrink + tau_shrink * k_full
+        sh_accept = torch.isfinite(shr_penalized) & (
+            shr_penalized <= base_penalized
+        )
+        sh_vmask = sh_accept[:, None]
+        mean = torch.where(sh_vmask, shr_mean, mean)
+        posterior_variance = torch.where(
+            sh_vmask, shr_var, posterior_variance
+        )
+        data_diagonal = torch.where(sh_vmask, shr_diag, data_diagonal)
+        final_prior = torch.where(sh_vmask, shr_prior, final_prior)
+        final_noise = torch.where(sh_accept, shr_noise, final_noise)
+        best_evidence = torch.where(sh_accept, shr_ev, best_evidence)
+        if config.uamp_polish_null_support_gate and not (
+            config.batch_shared_noise and y.shape[0] > 1
+        ):
+            cur_penalized = torch.where(sh_accept, shr_penalized, base_penalized)
+            null_noise = torch.maximum(
+                data_energy / float(operator.n_samples), prior_floor
+            )
+            null_ev = (
+                float(operator.n_samples) * null_noise.clamp_min(tiny).log()
+                + data_energy / null_noise.clamp_min(tiny)
+            )
+            null_win = torch.isfinite(null_ev) & (null_ev < cur_penalized)
+            null_vmask = null_win[:, None]
+            mean = torch.where(null_vmask, torch.zeros_like(mean), mean)
+            posterior_variance = torch.where(
+                null_vmask, torch.zeros_like(posterior_variance), posterior_variance
+            )
+            data_diagonal = torch.where(
+                null_vmask, torch.zeros_like(data_diagonal), data_diagonal
+            )
+            final_prior = torch.where(
+                null_vmask, prior_floor[:, None].expand_as(final_prior), final_prior
+            )
+            final_noise = torch.where(null_win, null_noise, final_noise)
+            best_evidence = torch.where(null_win, null_ev, best_evidence)
     support_repairs_accepted: Tensor | None = residual_exchange_accepted
     proposal_certificate = best_inactive_certificate
     if config.uamp_polish_support_repairs > 0:

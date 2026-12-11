@@ -97,6 +97,7 @@ class PrefixFourierOperator:
         )
         self._lag_index: Tensor | None = None
         self._eye: Tensor | None = None
+        self._dirichlet_luts: tuple[Tensor, ...] | None = None
 
         # Exact Toeplitz/BTTB matvec through a BCCB embedding.  Positive and
         # negative lags occupy the beginning and end of each padded axis.
@@ -247,7 +248,7 @@ class PrefixFourierOperator:
         crop = (slice(None),) + tuple(
             slice(0, sample) for sample in self.sample_shape
         )
-        full_data = spectrum[crop].reshape(batch, self.full_n_samples)
+        full_data = spectrum[crop].contiguous().reshape(batch, self.full_n_samples)
         if self.observed_indices is None:
             return full_data
         return full_data.index_select(1, self.observed_indices)
@@ -440,6 +441,46 @@ class PrefixFourierOperator:
         )
         # The exact result is real and nonnegative; discard roundoff only.
         return diagonal.real.reshape(batch, self.n_grid)
+
+    @property
+    def dirichlet_luts(self) -> tuple[Tensor, ...]:
+        """Closed-form 1-D Dirichlet kernel lookup tables along each grid axis."""
+        if self._dirichlet_luts is None:
+            tables: list[Tensor] = []
+            for n_d, m_d in zip(self.grid_shape, self.sample_shape):
+                ones_m = torch.ones(
+                    (m_d,), device=self.device, dtype=torch.complex128
+                )
+                lut_d = torch.fft.fft(ones_m, n=n_d).to(self.complex_dtype)
+                tables.append(lut_d)
+            self._dirichlet_luts = tuple(tables)
+        return self._dirichlet_luts
+
+    def gram_submatrix(
+        self, row_indices: Tensor, col_indices: Tensor
+    ) -> Tensor:
+        """Return exact A_{row}^H A_{col} in O(K1*K2) via separable Dirichlet LUTs."""
+        if row_indices.ndim != 2 or col_indices.ndim != 2:
+            raise ValueError("row_indices and col_indices must be 2-D [B, K].")
+        if self.observed_indices is not None:
+            c_row = self.fourier_columns(row_indices)
+            c_col = self.fourier_columns(col_indices)
+            return c_row.mH @ c_col
+        luts = self.dirichlet_luts
+        if len(self.grid_shape) == 1:
+            n0 = self.grid_shape[0]
+            diff0 = torch.remainder(
+                col_indices[:, None, :] - row_indices[:, :, None], n0
+            )
+            return luts[0][diff0]
+        n0, n1 = self.grid_shape
+        r1 = torch.div(row_indices, n1, rounding_mode="floor")
+        c1 = torch.remainder(row_indices, n1)
+        r2 = torch.div(col_indices, n1, rounding_mode="floor")
+        c2 = torch.remainder(col_indices, n1)
+        dr = torch.remainder(r2[:, None, :] - r1[:, :, None], n0)
+        dc = torch.remainder(c2[:, None, :] - c1[:, :, None], n1)
+        return luts[0][dr] * luts[1][dc]
 
     def fourier_columns(self, flat_indices: Tensor) -> Tensor:
         """Materialise only selected DFT columns for a low-rank preconditioner."""

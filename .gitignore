@@ -29,12 +29,6 @@ outputs/
 experiments/
 benchmarks/
 logs/
-实验*/
-数据*/
-结果*/
-报告*/
-核查记录/
-*记忆*.md
 AGENTS.md
 benchmark*.py
 run_*suite.py
@@ -55,8 +49,10 @@ run_*suite.py
 *.pdf
 *.zip
 
-# Publish only the explicitly selected archived example package
+# Publish only the archived RTX 4090 example package and rebuttal summary CSV tables
 !/rtx4090_typical_example.zip
+!tables/
+!tables/*.csv
 
 # OS metadata
 .DS_Store

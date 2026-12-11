@@ -253,3 +253,113 @@ def make_realtime_sbl_plan(
         warmup=warmup,
         config_overrides=config_overrides,
     )
+
+
+class FBMEFastPlusSBLPlan(CUDAGraphSBLPlan):
+    """Single-CUDA-Graph plan for post-submission FBME-Fast+ (2-D or 1-D)."""
+
+    profile = "fbme-sbl-fast-plus-fixed-budget"
+    certificate_scope = "fixed-budget-evidence-gated-map-fast"
+
+    def __init__(
+        self,
+        example_data: Tensor,
+        grid_shape: Sequence[int],
+        *,
+        polish_size: int = 32,
+        warmup: int = 3,
+        config_overrides: dict[str, Any] | None = None,
+    ) -> None:
+        is_batched_1d = len(grid_shape) == 1
+        overrides: dict[str, Any] = {
+            "device": example_data.device,
+            "uamp_polish_size": polish_size,
+        }
+        if config_overrides is not None:
+            overrides.update(config_overrides)
+        config = (
+            SBLConfig.fbme_fast_plus_1d(**overrides)
+            if is_batched_1d
+            else SBLConfig.fbme_fast_plus_2d(**overrides)
+        )
+        if config.uamp_backend != "triton":
+            raise ValueError("FBMEFastPlusSBLPlan requires uamp_backend='triton'.")
+        super().__init__(
+            example_data,
+            grid_shape,
+            config=config,
+            warmup=warmup,
+        )
+
+
+class FBMEPlusSBLPlan(CUDAGraphSBLPlan):
+    """Single-CUDA-Graph plan for post-submission FBME-Stable+ / FBME-SBL+ (2-D or 1-D)."""
+
+    profile = "fbme-sbl-plus-fixed-budget"
+    certificate_scope = "fixed-budget-monotone-type2-map"
+
+    def __init__(
+        self,
+        example_data: Tensor,
+        grid_shape: Sequence[int],
+        *,
+        polish_size: int = 32,
+        warmup: int = 3,
+        config_overrides: dict[str, Any] | None = None,
+    ) -> None:
+        is_batched_1d = len(grid_shape) == 1
+        overrides: dict[str, Any] = {
+            "device": example_data.device,
+            "uamp_polish_size": polish_size,
+        }
+        if config_overrides is not None:
+            overrides.update(config_overrides)
+        config = (
+            SBLConfig.fbme_stable_plus_1d(**overrides)
+            if is_batched_1d
+            else SBLConfig.fbme_stable_plus_2d(**overrides)
+        )
+        if config.uamp_backend != "triton":
+            raise ValueError("FBMEPlusSBLPlan requires uamp_backend='triton'.")
+        super().__init__(
+            example_data,
+            grid_shape,
+            config=config,
+            warmup=warmup,
+        )
+
+
+def make_fbme_fast_plus_sbl_plan(
+    example_data: Any,
+    grid_shape: Sequence[int],
+    *,
+    polish_size: int = 32,
+    warmup: int = 3,
+    config_overrides: dict[str, Any] | None = None,
+) -> FBMEFastPlusSBLPlan:
+    """Build the single-CUDA-Graph FBME-Fast+ plan."""
+    return FBMEFastPlusSBLPlan(
+        torch.as_tensor(example_data),
+        grid_shape,
+        polish_size=polish_size,
+        warmup=warmup,
+        config_overrides=config_overrides,
+    )
+
+
+def make_fbme_plus_sbl_plan(
+    example_data: Any,
+    grid_shape: Sequence[int],
+    *,
+    polish_size: int = 32,
+    warmup: int = 3,
+    config_overrides: dict[str, Any] | None = None,
+) -> FBMEPlusSBLPlan:
+    """Build the single-CUDA-Graph FBME-Stable+ (FBME-SBL+) plan."""
+    return FBMEPlusSBLPlan(
+        torch.as_tensor(example_data),
+        grid_shape,
+        polish_size=polish_size,
+        warmup=warmup,
+        config_overrides=config_overrides,
+    )

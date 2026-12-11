@@ -1,0 +1,17 @@
+noise_regime,method,gt24_true_nmse_gmean,gt24_holdout_nmse_gmean,gt24_empty_bin_energy_median,fig2_sbra504_entropy_mean,fig2_sbra504_contrast_mean,fig2_sbra504_holdout_nmse_gmean,batch128_p50_ms_range
+Regime I: Per-Bin Independent Blind Noise,FBME-Stable+_1D (indep),0.002120,0.001656,0.000000,3.690,36.96,0.4520,2.35-2.38
+Regime I: Per-Bin Independent Blind Noise,FBME-Fast+_1D (indep),0.006154,0.003536,0.000000,3.586,38.26,0.4709,0.96-1.04
+Regime I: Per-Bin Independent Blind Noise,"UAMP-SBL (indep, Luo 2021 Alg. 2)",0.063275,0.009930,0.034562,4.763,34.46,0.5409,84.40-93.64
+Regime I: Per-Bin Independent Blind Noise,"Dense SBL (indep, MacKay)",0.119974,0.111870,0.161710,5.503,25.52,0.7014,156.87-193.29
+Regime I: Per-Bin Independent Blind Noise,"FBME-Stable (frozen, indep)",0.148952,0.093370,0.085107,5.221,26.41,0.4453,1.39-1.44
+Regime I: Per-Bin Independent Blind Noise,"FBME-Fast (frozen, indep)",0.195215,0.112289,0.079323,5.202,26.62,0.4466,0.79-0.84
+Regime I: Per-Bin Independent Blind Noise,Triton UAMP+ (indep),0.207880,0.116848,0.070187,5.524,24.01,0.4959,43.87-50.72
+Regime I: Per-Bin Independent Blind Noise,2D-AFCIFSBL (identity range),0.792370,1.000000,0.041920,7.133,11.91,1.0000,6.17-10.04
+Regime I: Per-Bin Independent Blind Noise,Range-Doppler (zero-padded IFFT),0.792371,1.000000,0.041920,7.133,11.91,1.0000,0.01-0.06
+Regime II: Frame-Shared Blind Thermal Noise,FBME-Stable+_1D (shared blind),0.005647,0.003008,0.000000,3.953,33.75,0.3967,2.46-2.50
+Regime II: Frame-Shared Blind Thermal Noise,FBME-Fast+_1D (shared blind),0.014486,0.005783,0.000000,3.697,36.71,0.4292,1.09-1.16
+Regime II: Frame-Shared Blind Thermal Noise,"UAMP-SBL (shared blind, Luo 2021 Eq. 56)",0.063133,0.009628,0.039189,4.766,34.46,0.5424,53.04-55.26
+Regime II: Frame-Shared Blind Thermal Noise,Dense SBL (shared blind ML),0.120335,0.111905,0.147042,5.514,25.36,0.6972,99.24-138.32
+Regime II: Frame-Shared Blind Thermal Noise,Triton UAMP+ (shared blind EM),49.578482,28.914171,0.070004,4.827,30.70,12088.7761,46.03-46.90
+Regime III: Frame-Shared Oracle True Noise,"CoFEM (batched, oracle noise)",0.065006,0.022099,0.026332,4.890,30.14,0.4185,1348.70-2191.95
+Regime III: Frame-Shared Oracle True Noise,"GGAMP-SBL (batched, oracle noise)",0.265336,0.095865,0.041773,6.207,23.28,0.6338,548.70-562.26
